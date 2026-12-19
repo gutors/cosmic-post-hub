@@ -12,23 +12,17 @@ services:
       MEDIA_DIR: /data/media
     volumes:
       - ./data:/data
+    expose:
+      - "8080"
     mem_limit: 256m
 
-  caddy:
-    image: caddy:2-alpine
-    container_name: cosmic-caddy
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cosmic-cloudflared
     restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
     depends_on:
       - app
     mem_limit: 128m
-
-volumes:
-  caddy_data:
-  caddy_config:
