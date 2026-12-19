@@ -1,0 +1,374 @@
+{{define "content"}}
+<div
+    x-data="composerState({{toJSON .Presets}})"
+    class="space-y-6"
+>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-white">Novo Post Multi-Redes</h1>
+            <p class="text-sm text-slate-400">
+                Suba a mídia 1 vez, escolha o preset da marca e publique em todas as redes com Collab no Instagram.
+            </p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+            <span class="px-2.5 py-1 rounded-full border border-slate-700 bg-slate-900 text-slate-300">
+                Storage: <strong class="text-white uppercase">{{.StorageDriver}}</strong>
+            </span>
+            <span class="px-2.5 py-1 rounded-full border {{if .GeminiEnabled}}border-emerald-500/30 bg-emerald-500/10 text-emerald-300{{else}}border-amber-500/30 bg-amber-500/10 text-amber-300{{end}}">
+                {{if .GeminiEnabled}}Gemini IA ativa{{else}}Gemini sem chave (.env){{end}}
+            </span>
+        </div>
+    </div>
+
+    <form
+        action="/api/posts"
+        method="POST"
+        enctype="multipart/form-data"
+        class="grid grid-cols-1 lg:grid-cols-12 gap-6"
+    >
+        <!-- Coluna Esquerda: Mídia + Presets + Briefing -->
+        <div class="lg:col-span-5 space-y-5">
+            <!-- 1. Presets de 1 Clique -->
+            <section class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-semibold text-white">1. Preset de Destino (1 clique)</h2>
+                    <a href="/accounts" class="text-xs text-indigo-400 hover:underline">Editar presets</a>
+                </div>
+                <input type="hidden" name="preset_slug" :value="selectedPreset">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <template x-for="preset in presets" :key="preset.Slug">
+                        <button
+                            type="button"
+                            @click="applyPreset(preset)"
+                            :class="selectedPreset === preset.Slug
+                                ? 'border-indigo-500 bg-indigo-500/15 text-white ring-1 ring-indigo-500/40'
+                                : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700'"
+                            class="text-left rounded-xl border p-3 transition"
+                        >
+                            <div class="font-semibold text-sm truncate" x-text="preset.Name"></div>
+                            <div class="text-[11px] text-slate-400 mt-0.5 line-clamp-2" x-text="preset.Description"></div>
+                        </button>
+                    </template>
+                </div>
+            </section>
+
+            <!-- 2. Tipo e Upload de Mídia -->
+            <section class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
+                <h2 class="text-sm font-semibold text-white">2. Mídia (Vídeo, Carrossel ou Foto)</h2>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <button
+                        type="button"
+                        @click="mediaType = 'video'"
+                        :class="mediaType === 'video' ? 'bg-indigo-600 text-white' : 'bg-slate-950 text-slate-300 border border-slate-800'"
+                        class="rounded-xl py-2 text-xs font-semibold transition"
+                    >
+                        Vídeo / Reel
+                    </button>
+                    <button
+                        type="button"
+                        @click="mediaType = 'carousel'"
+                        :class="mediaType === 'carousel' ? 'bg-indigo-600 text-white' : 'bg-slate-950 text-slate-300 border border-slate-800'"
+                        class="rounded-xl py-2 text-xs font-semibold transition"
+                    >
+                        Carrossel
+                    </button>
+                    <button
+                        type="button"
+                        @click="mediaType = 'image'"
+                        :class="mediaType === 'image' ? 'bg-indigo-600 text-white' : 'bg-slate-950 text-slate-300 border border-slate-800'"
+                        class="rounded-xl py-2 text-xs font-semibold transition"
+                    >
+                        Imagem Única
+                    </button>
+                </div>
+                <input type="hidden" name="media_type" :value="mediaType">
+
+                <label class="block rounded-xl border-2 border-dashed border-slate-700 hover:border-indigo-500/70 bg-slate-950/60 p-5 text-center cursor-pointer transition">
+                    <input
+                        type="file"
+                        name="media_files"
+                        :multiple="mediaType === 'carousel'"
+                        :accept="mediaType === 'video' ? 'video/*' : 'image/*,video/*'"
+                        required
+                        @change="handleFiles($event)"
+                        class="hidden"
+                    >
+                    <div class="text-sm font-medium text-slate-200">
+                        Clique para selecionar <span x-text="mediaType === 'video' ? 'o vídeo (.mp4 / .mov)' : 'as imagens/vídeos'"></span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">
+                        PNG é convertido automaticamente para JPEG (compatível com TikTok e Instagram).
+                    </p>
+                </label>
+
+                <div x-show="fileNames.length > 0" x-cloak class="space-y-1.5">
+                    <div class="text-xs font-medium text-slate-400">Arquivos selecionados:</div>
+                    <template x-for="(name, i) in fileNames" :key="i">
+                        <div class="text-xs bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-slate-200 truncate" x-text="(i+1) + '. ' + name"></div>
+                    </template>
+                </div>
+            </section>
+
+            <!-- 3. Briefing + Botão IA -->
+            <section class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-3">
+                <h2 class="text-sm font-semibold text-white">3. Ideia / Briefing para a IA</h2>
+                <textarea
+                    name="briefing"
+                    x-model="briefing"
+                    rows="3"
+                    placeholder="Ex.: Passeio nas piscinas naturais de Maragogi na maré baixa 0.1, dica de horário e quanto custa o catamarã..."
+                    class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                ></textarea>
+
+                <button
+                    type="button"
+                    @click="adaptWithAI()"
+                    :disabled="aiLoading"
+                    class="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50 px-4 py-2.5 text-sm font-semibold text-white transition"
+                >
+                    <span x-show="!aiLoading">Gerar legendas adaptadas com Gemini IA</span>
+                    <span x-show="aiLoading" x-cloak>Gerando legendas para cada rede...</span>
+                </button>
+
+                <p x-show="aiError" x-cloak x-text="aiError" class="text-xs text-rose-300"></p>
+            </section>
+        </div>
+
+        <!-- Coluna Direita: Redes + Abas de Legendas + Collab + Publicar -->
+        <div class="lg:col-span-7 space-y-5">
+            <!-- 4. Seleção de Redes e Collab -->
+            <section class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
+                <h2 class="text-sm font-semibold text-white">4. Redes de Destino & Collab</h2>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <label class="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2.5 cursor-pointer">
+                        <input type="checkbox" name="platforms" value="instagram" x-model="platforms" class="rounded text-indigo-600">
+                        <span class="text-sm font-medium">Instagram</span>
+                    </label>
+                    <label class="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2.5 cursor-pointer">
+                        <input type="checkbox" name="platforms" value="tiktok" x-model="platforms" class="rounded text-indigo-600">
+                        <span class="text-sm font-medium">TikTok</span>
+                    </label>
+                    <label class="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2.5 cursor-pointer">
+                        <input type="checkbox" name="platforms" value="youtube" x-model="platforms" class="rounded text-indigo-600">
+                        <span class="text-sm font-medium">YouTube</span>
+                    </label>
+                    <label class="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2.5 cursor-pointer">
+                        <input type="checkbox" name="platforms" value="facebook" x-model="platforms" class="rounded text-indigo-600">
+                        <span class="text-sm font-medium">Facebook</span>
+                    </label>
+                </div>
+
+                <!-- Collab Instagram -->
+                <div class="rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-3.5 space-y-1.5">
+                    <label class="block text-xs font-semibold text-indigo-200">
+                        Colaboradores no Instagram (Collab — até 3 @ separados por vírgula)
+                    </label>
+                    <input
+                        type="text"
+                        name="ig_collaborators"
+                        x-model="igCollaborators"
+                        placeholder="Ex.: tudosobremaragogi"
+                        class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                    >
+                    <p class="text-[11px] text-slate-400">
+                        O convite é enviado automaticamente pela API; basta aceitar com 1 toque na notificação do perfil convidado.
+                    </p>
+                </div>
+
+                <!-- Configurações TikTok (Inbox vs Direct + Privacidade) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Modo TikTok</label>
+                        <select
+                            name="tiktok_mode"
+                            class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        >
+                            <option value="inbox">Inbox / Rascunho (funciona sem auditoria)</option>
+                            <option value="direct">Direct Post (após auditoria TikTok)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Privacidade TikTok (Direct)</label>
+                        <select
+                            name="tiktok_privacy"
+                            class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        >
+                            <option value="PUBLIC_TO_EVERYONE">Público para todos</option>
+                            <option value="MUTUAL_FOLLOW_FRIENDS">Amigos</option>
+                            <option value="SELF_ONLY">Somente eu (privado)</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. Abas de Legendas por Rede -->
+            <section class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-sm font-semibold text-white">5. Revisão de Legendas por Rede</h2>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" @click="activeTab = 'instagram'" :class="activeTab === 'instagram' ? 'bg-indigo-600 text-white' : 'bg-slate-950 text-slate-400'" class="px-3 py-1 rounded-lg text-xs font-medium transition">Instagram</button>
+                        <button type="button" @click="activeTab = 'tiktok'" :class="activeTab === 'tiktok' ? 'bg-indigo-600 text-white' : 'bg-slate-950 text-slate-400'" class="px-3 py-1 rounded-lg text-xs font-medium transition">TikTok</button>
+                        <button type="button" @click="activeTab = 'youtube'" :class="activeTab === 'youtube' ? 'bg-indigo-600 text-white' : 'bg-slate-950 text-slate-400'" class="px-3 py-1 rounded-lg text-xs font-medium transition">YouTube</button>
+                        <button type="button" @click="activeTab = 'facebook'" :class="activeTab === 'facebook' ? 'bg-indigo-600 text-white' : 'bg-slate-950 text-slate-400'" class="px-3 py-1 rounded-lg text-xs font-medium transition">Facebook</button>
+                    </div>
+                </div>
+
+                <div x-show="activeTab === 'instagram'">
+                    <label class="block text-xs text-slate-400 mb-1.5">Legenda Instagram (Reels / Carrossel)</label>
+                    <textarea
+                        name="caption_instagram"
+                        x-model="captions.instagram"
+                        rows="6"
+                        placeholder="Legenda do Instagram..."
+                        class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                    ></textarea>
+                </div>
+
+                <div x-show="activeTab === 'tiktok'" x-cloak>
+                    <label class="block text-xs text-slate-400 mb-1.5">Legenda TikTok</label>
+                    <textarea
+                        name="caption_tiktok"
+                        x-model="captions.tiktok"
+                        rows="6"
+                        placeholder="Legenda curta e direta para o TikTok..."
+                        class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                    ></textarea>
+                </div>
+
+                <div x-show="activeTab === 'youtube'" x-cloak class="space-y-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1.5">Título YouTube Shorts (máx. 100 caracteres)</label>
+                        <input
+                            type="text"
+                            name="title_youtube"
+                            x-model="youtubeTitle"
+                            maxlength="100"
+                            placeholder="Ex.: Piscinas Naturais de Maragogi na Maré 0.1 #shorts"
+                            class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                        >
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1.5">Descrição YouTube</label>
+                        <textarea
+                            name="caption_youtube"
+                            x-model="captions.youtube"
+                            rows="4"
+                            placeholder="Descrição + CTA para se inscrever no Cosmic Aventura..."
+                            class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                        ></textarea>
+                    </div>
+                </div>
+
+                <div x-show="activeTab === 'facebook'" x-cloak>
+                    <label class="block text-xs text-slate-400 mb-1.5">Legenda Facebook (Página Cosmic Aventura)</label>
+                    <textarea
+                        name="caption_facebook"
+                        x-model="captions.facebook"
+                        rows="6"
+                        placeholder="Texto para a página do Facebook..."
+                        class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                    ></textarea>
+                </div>
+            </section>
+
+            <!-- 6. Agendamento e Disparo -->
+            <section class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-4">
+                <div class="flex-1">
+                    <label class="block text-xs font-medium text-slate-300 mb-1.5">
+                        Agendar (deixe vazio para publicar agora)
+                    </label>
+                    <input
+                        type="datetime-local"
+                        name="scheduled_at"
+                        class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                    >
+                </div>
+                <button
+                    type="submit"
+                    class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-950/50 transition whitespace-nowrap"
+                >
+                    Publicar / Agendar
+                </button>
+            </section>
+        </div>
+    </form>
+</div>
+
+<script>
+function composerState(presets) {
+    const first = presets && presets.length > 0 ? presets[0] : null;
+    return {
+        presets: presets || [],
+        selectedPreset: first ? first.Slug : '',
+        mediaType: 'video',
+        briefing: '',
+        platforms: first && first.Platforms ? [...first.Platforms] : ['instagram', 'tiktok', 'youtube', 'facebook'],
+        igCollaborators: first && first.IGCollaborators ? first.IGCollaborators.join(', ') : '',
+        activeTab: 'instagram',
+        fileNames: [],
+        youtubeTitle: '',
+        captions: {
+            instagram: '',
+            tiktok: '',
+            youtube: '',
+            facebook: '',
+        },
+        aiLoading: false,
+        aiError: '',
+
+        applyPreset(preset) {
+            this.selectedPreset = preset.Slug;
+            this.platforms = preset.Platforms ? [...preset.Platforms] : ['instagram', 'tiktok', 'youtube', 'facebook'];
+            this.igCollaborators = preset.IGCollaborators ? preset.IGCollaborators.join(', ') : '';
+        },
+
+        handleFiles(event) {
+            const list = Array.from(event.target.files || []);
+            this.fileNames = list.map(f => `${f.name} (${(f.size / (1024 * 1024)).toFixed(1)} MB)`);
+        },
+
+        async adaptWithAI() {
+            this.aiError = '';
+            if (!this.briefing.trim()) {
+                this.aiError = 'Escreva um briefing curto antes de gerar as legendas.';
+                return;
+            }
+            this.aiLoading = true;
+            try {
+                const collabs = this.igCollaborators
+                    .split(',')
+                    .map(s => s.trim().replace(/^@/, ''))
+                    .filter(Boolean);
+
+                const res = await fetch('/api/ai/adapt', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        briefing: this.briefing,
+                        media_type: this.mediaType,
+                        preset_slug: this.selectedPreset,
+                        collaborators: collabs,
+                    }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    this.aiError = data.error || 'Erro ao gerar legendas.';
+                    return;
+                }
+                this.captions.instagram = data.instagram_caption || '';
+                this.captions.tiktok = data.tiktok_caption || '';
+                this.youtubeTitle = data.youtube_title || '';
+                this.captions.youtube = data.youtube_description || '';
+                this.captions.facebook = data.facebook_caption || '';
+            } catch (e) {
+                this.aiError = 'Falha de rede ao chamar a IA.';
+            } finally {
+                this.aiLoading = false;
+            }
+        }
+    };
+}
+</script>
+{{end}}

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Title}} — Cosmic Post Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        cosmic: {
+                            950: '#0b0f19',
+                            900: '#111827',
+                            800: '#1f2937',
+                            500: '#6366f1',
+                            400: '#818cf8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-indigo-500/30">
+    {{if not .HideNav}}
+    <header class="border-b border-slate-800/80 bg-slate-900/80 backdrop-blur sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <a href="/" class="flex items-center gap-2.5 min-w-0">
+                <span class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-amber-500 flex items-center justify-center font-bold text-sm text-white shrink-0">
+                    CA
+                </span>
+                <div class="truncate">
+                    <span class="font-semibold tracking-tight text-white block leading-tight truncate">
+                        Cosmic Post Hub
+                    </span>
+                    <span class="text-[11px] text-slate-400 hidden sm:block">
+                        Publicador Multi-Redes
+                    </span>
+                </div>
+            </a>
+
+            <nav class="flex items-center gap-1 sm:gap-2">
+                <a
+                    href="/"
+                    class="px-3 py-1.5 rounded-lg text-sm font-medium transition {{if eq .ActiveNav "composer"}}bg-indigo-600 text-white{{else}}text-slate-300 hover:bg-slate-800 hover:text-white{{end}}"
+                >
+                    Novo Post
+                </a>
+                <a
+                    href="/history"
+                    class="px-3 py-1.5 rounded-lg text-sm font-medium transition {{if eq .ActiveNav "history"}}bg-indigo-600 text-white{{else}}text-slate-300 hover:bg-slate-800 hover:text-white{{end}}"
+                >
+                    Histórico
+                </a>
+                <a
+                    href="/accounts"
+                    class="px-3 py-1.5 rounded-lg text-sm font-medium transition {{if eq .ActiveNav "accounts"}}bg-indigo-600 text-white{{else}}text-slate-300 hover:bg-slate-800 hover:text-white{{end}}"
+                >
+                    Contas
+                </a>
+                <form action="/logout" method="POST" class="inline">
+                    <button
+                        type="submit"
+                        title="Sair"
+                        class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-rose-300 hover:bg-slate-800 transition"
+                    >
+                        Sair
+                    </button>
+                </form>
+            </nav>
+        </div>
+    </header>
+    {{end}}
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        {{if .OkMsg}}
+        <div class="mb-6 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+            {{.OkMsg}}
+        </div>
+        {{end}}
+
+        {{if .ErrMsg}}
+        <div class="mb-6 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+            {{.ErrMsg}}
+        </div>
+        {{end}}
+
+        {{template "content" .}}
+    </main>
+</body>
+</html>

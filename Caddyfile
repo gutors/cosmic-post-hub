@@ -1,0 +1,11 @@
+# Troque pelo seu subdomínio apontado (registro A) para o IP da VPS Hostinger
+post.cosmicaventura.com.br {
+    encode gzip zstd
+
+    # Permite upload de vídeos grandes (até 500 MB)
+    request_body {
+        max_size 500MB
+    }
+
+    reverse_proxy app:8080
+}

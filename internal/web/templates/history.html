@@ -1,0 +1,114 @@
+{{define "content"}}
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-white">Histórico & Fila de Publicação</h1>
+            <p class="text-sm text-slate-400">
+                Acompanhe o status individual de cada rede, reenvie falhas ou confirme convites de Collab.
+            </p>
+        </div>
+        <a href="/" class="inline-flex justify-center rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-xs font-semibold text-white transition">
+            + Novo Post
+        </a>
+    </div>
+
+    {{if .Posts}}
+    <div class="space-y-4">
+        {{range .Posts}}
+        <article class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="space-y-0.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-mono text-slate-500">#{{.ID}}</span>
+                        <span class="px-2 py-0.5 rounded-md bg-slate-800 text-[11px] font-semibold uppercase text-slate-200">
+                            {{.MediaType}}
+                        </span>
+                        {{if .PresetSlug}}
+                        <span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-[11px] font-medium text-indigo-300">
+                            preset: {{.PresetSlug}}
+                        </span>
+                        {{end}}
+                        <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold
+                            {{if eq .Status "published"}}bg-emerald-500/15 text-emerald-300
+                            {{else if eq .Status "failed"}}bg-rose-500/15 text-rose-300
+                            {{else if eq .Status "partial"}}bg-amber-500/15 text-amber-300
+                            {{else}}bg-slate-800 text-slate-300{{end}}">
+                            {{statusLabel .Status}}
+                        </span>
+                    </div>
+                    <p class="text-sm text-slate-200">
+                        {{if .Briefing}}{{.Briefing}}{{else}}Sem briefing{{end}}
+                    </p>
+                </div>
+                <div class="text-xs text-slate-400 shrink-0">
+                    Criado em {{formatTime .CreatedAt}}
+                    {{if .ScheduledAt.Valid}}
+                    <div class="text-amber-300">Agendado: {{formatTime .ScheduledAt.Time}}</div>
+                    {{end}}
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {{range .Targets}}
+                <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 flex flex-col justify-between gap-2">
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-white">{{platformLabel .Platform}}</span>
+                            <span class="text-[11px] font-medium
+                                {{if eq .Status "published"}}text-emerald-400
+                                {{else if eq .Status "failed"}}text-rose-400
+                                {{else}}text-amber-300{{end}}">
+                                {{statusLabel .Status}}
+                            </span>
+                        </div>
+
+                        {{if .Collaborators}}
+                        <div class="text-[11px] text-indigo-300">
+                            Collab: @{{join .Collaborators ", @"}}
+                        </div>
+                        {{end}}
+
+                        {{if .ErrorMessage}}
+                        <p class="text-[11px] text-rose-300 break-words">{{.ErrorMessage}}</p>
+                        {{end}}
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        {{if .ExternalURL}}
+                        <a href="{{.ExternalURL}}" target="_blank" class="text-[11px] text-indigo-400 hover:underline">
+                            Abrir post
+                        </a>
+                        {{end}}
+
+                        {{if eq .Status "failed"}}
+                        <form action="/api/targets/{{.ID}}/retry" method="POST">
+                            <button type="submit" class="rounded-md bg-rose-500/20 hover:bg-rose-500/30 px-2 py-1 text-[11px] font-semibold text-rose-200">
+                                Tentar novamente
+                            </button>
+                        </form>
+                        {{end}}
+
+                        {{if .CollabPending}}
+                        <form action="/api/targets/{{.ID}}/collab-ack" method="POST">
+                            <button type="submit" class="rounded-md bg-amber-500/20 hover:bg-amber-500/30 px-2 py-1 text-[11px] font-semibold text-amber-200">
+                                Marcar Collab aceito
+                            </button>
+                        </form>
+                        {{end}}
+                    </div>
+                </div>
+                {{end}}
+            </div>
+        </article>
+        {{end}}
+    </div>
+    {{else}}
+    <div class="rounded-2xl border border-slate-800 bg-slate-900/50 p-10 text-center space-y-3">
+        <p class="text-sm text-slate-300">Nenhuma publicação enviada ainda.</p>
+        <a href="/" class="inline-flex rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-xs font-semibold text-white">
+            Criar primeiro post
+        </a>
+    </div>
+    {{end}}
+</div>
+{{end}}
